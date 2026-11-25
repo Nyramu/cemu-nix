@@ -15,31 +15,22 @@ jobs:
       - uses: actions/checkout@v6
 
       - uses: DeterminateSystems/nix-installer-action@main
-      - uses: DeterminateSystems/magic-nix-cache-action@main
       - uses: cachix/cachix-action@v17
         with:
           name: cemu-nix
           authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
+          skipPush: true
 
       - name: Refresh source.json
         run: ./update-source.sh
 
-      - name: Check for changes
-        id: diff
-        run: |
-          if git diff --quiet source.json; then
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Build
-        if: steps.diff.outputs.changed == 'true'
-        run: nix build . -L
+      - name: Build and push
+        shell: bash
+        run: nix build . -L --print-out-paths | cachix push cemu-nix
 
       - name: Commit and push
-        if: steps.diff.outputs.changed == 'true'
         run: |
+          git diff --quiet source.json && exit 0
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add source.json
